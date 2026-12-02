@@ -1,0 +1,68 @@
+<Window x:Class="Litty.App.Dialogs.ConnectDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:Litty.App.ViewModels"
+        Title="Connect"
+        Height="480"
+        Width="560"
+        MinHeight="360"
+        MinWidth="420"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        FontFamily="Segoe UI"
+        FontSize="12"
+        Background="#F0F0F0">
+    <DockPanel Margin="8">
+        <ToolBarTray DockPanel.Dock="Top" Margin="0,0,0,6" Background="Transparent">
+            <ToolBar Band="0" BandIndex="0" ToolBarTray.IsLocked="True">
+                <Button Content="New" ToolTip="New session" Click="New_Click" Padding="8,2"/>
+                <Button Content="Edit" ToolTip="Edit session" Click="Edit_Click" Padding="8,2"/>
+                <Button Content="Delete" ToolTip="Delete session" Click="Delete_Click" Padding="8,2"/>
+                <Separator/>
+                <TextBlock Text="Filter" VerticalAlignment="Center" Margin="4,0,6,0"/>
+                <TextBox Width="220"
+                         Text="{Binding FilterText, UpdateSourceTrigger=PropertyChanged}"
+                         ToolTip="Filter by folder/session name"/>
+            </ToolBar>
+        </ToolBarTray>
+
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" LastChildFill="False">
+            <CheckBox DockPanel.Dock="Left"
+                      Content="Show dialog on startup"
+                      IsChecked="{Binding ShowConnectOnStartup}"
+                      VerticalAlignment="Center"/>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Connect" IsDefault="True" FontWeight="SemiBold" Click="Connect_Click" MinWidth="90"/>
+                <Button Content="Close" IsCancel="True" Click="Close_Click" MinWidth="90"/>
+            </StackPanel>
+        </DockPanel>
+
+        <Border BorderBrush="#ABADB3" BorderThickness="1" Background="White">
+            <TreeView x:Name="SessionTree"
+                      ItemsSource="{Binding TreeRoots}"
+                      SelectedItemChanged="SessionTree_SelectedItemChanged"
+                      MouseDoubleClick="SessionTree_MouseDoubleClick"
+                      BorderThickness="0">
+                <TreeView.ItemContainerStyle>
+                    <Style TargetType="TreeViewItem">
+                        <Setter Property="IsExpanded" Value="True"/>
+                        <Setter Property="Padding" Value="2"/>
+                    </Style>
+                </TreeView.ItemContainerStyle>
+                <TreeView.Resources>
+                    <HierarchicalDataTemplate DataType="{x:Type vm:SessionTreeNode}"
+                                              ItemsSource="{Binding Children}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding IconGlyph}"
+                                       FontFamily="Segoe MDL2 Assets"
+                                       FontSize="14"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,6,0"/>
+                            <TextBlock Text="{Binding Title}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </HierarchicalDataTemplate>
+                </TreeView.Resources>
+            </TreeView>
+        </Border>
+    </DockPanel>
+</Window>

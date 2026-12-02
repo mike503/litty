@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>litty</AssemblyName>
+    <RootNamespace>Litty.App</RootNamespace>
+    <Version>0.5.0</Version>
+    <AssemblyVersion>0.5.0.0</AssemblyVersion>
+    <FileVersion>0.5.0.0</FileVersion>
+    <InformationalVersion>0.5.0</InformationalVersion>
+    <Product>litty</Product>
+    <AssemblyTitle>litty</AssemblyTitle>
+    <Company>litty</Company>
+    <ApplicationIcon>Assets\Icons\app.ico</ApplicationIcon>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <CopyDebugSymbolFilesFromPackages>false</CopyDebugSymbolFilesFromPackages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Litty.Core\Litty.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="XtermSharp.Wpf" Version="0.1.0-alpha.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\Icons\connected.png" />
+    <Resource Include="Assets\Icons\disconnected.png" />
+    <Resource Include="Assets\Icons\toolbar_connect.png" />
+    <Resource Include="Assets\Icons\toolbar_disconnect.png" />
+    <Resource Include="Assets\Icons\app.ico" />
+    <Resource Include="Assets\Icons\connected.ico" />
+    <Resource Include="Assets\Icons\disconnected.ico" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,9 @@
+<Project>
+  <PropertyGroup>
+    <!-- English only — skip cs/de/es/... satellite assemblies from NuGet packages. -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- Native package PDBs (SkiaSharp etc.) are huge and unused at runtime. -->
+    <CopyDebugSymbolFilesFromPackages>false</CopyDebugSymbolFilesFromPackages>
+    <CopyDocumentationFilesFromPackages>false</CopyDocumentationFilesFromPackages>
+  </PropertyGroup>
+</Project>
