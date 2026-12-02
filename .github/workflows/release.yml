@@ -39,5 +39,5 @@ jobs:
         run: |
           $tag = "${{ github.ref_name }}"
           $asset = $env:ASSET
-          $notes = "Portable single-file build for Windows x64.`n`nDownload `$asset` (~$($env:SIZE_MB) MB) and run it. No install, no unzip."
+          $notes = "Portable single-file build for Windows x64.`n`nDownload $asset (~$($env:SIZE_MB) MB) and run it. No install, no unzip."
           gh release create $tag $asset --title $tag --notes $notes

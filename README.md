@@ -1,6 +1,8 @@
 # litty (LiTTY)
 
-SecureCRT-inspired SSH client for Windows that fixes a lot of the usual PuTTY gripes. Lightweight TTY (LiTTY) as a self-contained .NET 10 WPF app.
+SecureCRT-inspired SSH client for Windows. Lightweight TTY (LiTTY) - a self-contained .NET 10 WPF app that covers a lot of the usual PuTTY gripes (sessions, reconnect, ZMODEM, a real connect UI).
+
+I'm a big fan of SecureCRT and have been a paid user for decades, but some corporate policies or licensing don't allow it, and PuTTY is annoying to deal with. litty is the tool I want in those situations.
 
 ## Download
 
@@ -22,30 +24,33 @@ Grab the latest **single-file** build from [Releases](https://github.com/mike503
 
 ## Requirements
 
-- To **run**: Windows x64 only (self-contained; no .NET install)
-- To **build**: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (`winget install Microsoft.DotNet.SDK.10`)
+- **Run**: Windows x64 (self-contained; no .NET install)
+- **Build**: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (`winget install Microsoft.DotNet.SDK.10`)
 
-## Build and run
+## Run
+
+Download `litty-*-win-x64.exe` from Releases and double-click it. Session data lives under `%LocalAppData%\litty\`.
+
+---
+
+## Development
 
 ```powershell
 cd litty
 dotnet build litty.sln
 dotnet run --project Litty.App
+dotnet test litty.sln -c Release
 ```
 
-## Publish (portable)
+### Publish
 
 ```powershell
 .\publish.ps1
 ```
 
-Output: `publish\litty\litty.exe` (single file).
+Output: `publish\litty\litty.exe` (single file). Tagged releases (`v*`) build that exe in CI and attach it as `litty-<version>-win-x64.exe`.
 
-Tagged releases (`v*`) build that exe in CI and attach it as `litty-<version>-win-x64.exe`.
-
-## Data location
-
-Flat files under `%LocalAppData%\litty\`:
+### Data location
 
 | File | Purpose |
 |------|---------|
@@ -54,12 +59,6 @@ Flat files under `%LocalAppData%\litty\`:
 | `known_hosts.json` | Trusted host keys |
 | `settings.json` | App prefs (`showConnectOnStartup`, `autoReconnect`, `transferFolder`, ...) |
 
-## Versioning
+### Versioning
 
 Semver in `Litty.App.csproj` (`Version` / `InformationalVersion`). Title bar shows `litty x.y.z`.
-
-## Tests
-
-```powershell
-dotnet test litty.sln -c Release
-```
