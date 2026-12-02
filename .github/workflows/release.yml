@@ -20,6 +20,22 @@ jobs:
         with:
           dotnet-version: "10.0.x"
 
+      - name: Regression tests
+        id: tests
+        shell: pwsh
+        run: |
+          $ver = "${{ github.ref_name }}".TrimStart("v")
+          ./scripts/Run-Tests.ps1 -Version $ver -ReportName "litty-$ver-test-report.html"
+          "REPORT=TestResults/litty-$ver-test-report.html" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Upload test report (workflow artifact)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: litty-test-report
+          path: TestResults/litty-*-test-report.html
+          if-no-files-found: warn
+
       - name: Publish single-file
         shell: pwsh
         run: |
@@ -39,5 +55,8 @@ jobs:
         run: |
           $tag = "${{ github.ref_name }}"
           $asset = $env:ASSET
-          $notes = "Portable single-file build for Windows x64.`n`nDownload $asset (~$($env:SIZE_MB) MB) and run it. No install, no unzip."
-          gh release create $tag $asset --title $tag --notes $notes
+          $report = $env:REPORT
+          if (-not (Test-Path $report)) { throw "Missing test report: $report" }
+          $reportLeaf = Split-Path -Leaf $report
+          $notes = "Portable single-file build for Windows x64.`n`n- $asset (~$($env:SIZE_MB) MB) - run directly, no install / unzip`n- $reportLeaf - HTML regression test report (pass/fail + plain-English intent)"
+          gh release create $tag $asset $report --title $tag --notes $notes

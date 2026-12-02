@@ -39,8 +39,17 @@ Download `litty-*-win-x64.exe` from Releases and double-click it. Session data l
 cd litty
 dotnet build litty.sln
 dotnet run --project Litty.App
-dotnet test litty.sln -c Release
 ```
+
+### Tests
+
+Regression coverage today is focused on **core** behavior (settings, sessions, vault, host keys, private-key probe, ZMODEM detect/transfer/UI text) - about 19 automated cases. There is no WPF UI / end-to-end harness yet. Releases refuse to publish unless this suite is green, and the HTML report is attached next to the exe.
+
+```powershell
+.\scripts\Run-Tests.ps1
+```
+
+Opens a two-pane report under `TestResults\litty-*-test-report.html` (sidebar list with pass/fail dots; detail pane explains what each check means).
 
 ### Publish
 
@@ -48,7 +57,7 @@ dotnet test litty.sln -c Release
 .\publish.ps1
 ```
 
-Output: `publish\litty\litty.exe` (single file). Tagged releases (`v*`) build that exe in CI and attach it as `litty-<version>-win-x64.exe`.
+Output: `publish\litty\litty.exe` (single file). Tagged releases (`v*`) run tests first, then attach `litty-<version>-win-x64.exe` and `litty-<version>-test-report.html`.
 
 ### Data location
 

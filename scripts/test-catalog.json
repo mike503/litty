@@ -1,0 +1,103 @@
+{
+  "notes": "These are automated regression tests for litty's core behavior: saved sessions, the password vault, host-key trust, and ZMODEM transfers. They run in CI before a release is published. A red result blocks the release.",
+  "groups": {
+    "AppSettingsStoreTests": {
+      "title": "App settings",
+      "blurb": "Preferences such as reconnect and the shared transfer folder."
+    },
+    "HostKeyStoreTests": {
+      "title": "Host key trust",
+      "blurb": "Remembering SSH server fingerprints and spotting a changed key."
+    },
+    "PrivateKeyProbeTests": {
+      "title": "Private key probe",
+      "blurb": "Detecting whether a key file needs a passphrase before connect."
+    },
+    "SecretVaultTests": {
+      "title": "Password vault",
+      "blurb": "Master-password encryption for saved session passwords."
+    },
+    "SessionStoreTests": {
+      "title": "Session store",
+      "blurb": "Saving, loading, and deleting connection profiles on disk."
+    },
+    "ZmodemDetectorTests": {
+      "title": "ZMODEM detection",
+      "blurb": "Recognizing when the remote side starts a ZMODEM send or receive."
+    },
+    "ZmodemTransferSessionTests": {
+      "title": "ZMODEM transfer",
+      "blurb": "Actually moving file bytes and cleaning up if you cancel."
+    },
+    "ZmodemUiFormattingTests": {
+      "title": "ZMODEM status text",
+      "blurb": "Progress lines and banners meant to feel like SecureCRT."
+    }
+  },
+  "cases": {
+    "Litty.Tests.AppSettingsStoreTests.Defaults_and_persistence_round_trip": {
+      "title": "Settings round-trip",
+      "plain": "Default preferences load sensibly, and saving them to disk brings back the same values after a restart.\n\nIf this fails, Options changes may not stick between launches."
+    },
+    "Litty.Tests.AppSettingsStoreTests.Empty_transfer_folder_falls_back_to_default": {
+      "title": "Empty transfer folder falls back",
+      "plain": "Clearing the ZMODEM transfer folder setting should fall back to the default Downloads\\litty folder instead of breaking transfers.\n\nKeeps file send/receive usable even if the preference is blank."
+    },
+    "Litty.Tests.HostKeyStoreTests.Evaluate_unknown_then_trust_then_mismatch": {
+      "title": "Trust unknown, then catch mismatch",
+      "plain": "First connection to a host is Unknown, trusting it stores the fingerprint, and a different key later is reported as a mismatch.\n\nThis is the MITM / host-key-changed warning path."
+    },
+    "Litty.Tests.PrivateKeyProbeTests.Missing_file_returns_false": {
+      "title": "Missing key file",
+      "plain": "If the configured private key path does not exist, the probe reports that it is not passphrase-protected (there is nothing to unlock).\n\nAvoids false prompts when the path is wrong."
+    },
+    "Litty.Tests.PrivateKeyProbeTests.Unencrypted_openssh_key_returns_false": {
+      "title": "Unencrypted OpenSSH key",
+      "plain": "A normal unencrypted OpenSSH private key should not ask for a passphrase.\n\nPassphrase prompts should only appear when the key is actually encrypted."
+    },
+    "Litty.Tests.SecretVaultTests.Create_unlock_encrypt_decrypt_and_reject_bad_password": {
+      "title": "Vault create, unlock, reject bad password",
+      "plain": "Creating a vault with a master password, sealing a session password, locking, then unlocking again decrypts correctly. The wrong master password is rejected.\n\nCore guarantee that saved passwords stay encrypted at rest."
+    },
+    "Litty.Tests.SessionStoreTests.Upsert_get_delete_and_reload": {
+      "title": "Session upsert, get, delete, reload",
+      "plain": "Adding or updating a session, reading it back, deleting it, and reloading from disk all behave as expected.\n\nProtects the Connect dialog session list against silent data loss."
+    },
+    "Litty.Tests.ZmodemDetectorTests.Detects_hex_zrqinit_as_receive": {
+      "title": "Detect ZRQINIT (we receive)",
+      "plain": "Hex-encoded ZRQINIT from the peer means the remote wants to send us a file, so litty should enter receive mode.\n\nWithout this, downloads never auto-start."
+    },
+    "Litty.Tests.ZmodemDetectorTests.Detects_hex_zrinit_as_send": {
+      "title": "Detect ZRINIT (we send)",
+      "plain": "Hex-encoded ZRINIT means the remote is ready to receive, so litty should offer/send a file.\n\nWithout this, uploads never auto-start."
+    },
+    "Litty.Tests.ZmodemDetectorTests.Detects_lrzsz_text_cues": {
+      "title": "Detect lrzsz text cues",
+      "plain": "Plain-text cues from common lrzsz tools are recognized as ZMODEM start signals.\n\nCovers real-world servers that print a banner before binary framing."
+    },
+    "Litty.Tests.ZmodemTransferSessionTests.Receive_writes_file_successfully": {
+      "title": "Receive writes a complete file",
+      "plain": "A full in-memory ZMODEM receive lands the file in the transfer folder with the expected contents and reports success.\n\nEnd-to-end check that the protocol session and disk write cooperate."
+    },
+    "Litty.Tests.ZmodemTransferSessionTests.Cancel_during_receive_removes_partial_file": {
+      "title": "Cancel removes partial download",
+      "plain": "If you cancel mid-receive, the incomplete file is deleted and the UI is told it was cancelled with partial cleanup.\n\nPrevents leftover half-files after Esc / Ctrl+C."
+    },
+    "Litty.Tests.ZmodemUiFormattingTests.Progress_line_matches_securecrt_columns": {
+      "title": "Progress line columns",
+      "plain": "The yellow progress line includes percent, KB transferred, speed, elapsed time, and error count in a SecureCRT-like layout (no thousands commas).\n\nKeeps the status line readable and familiar."
+    },
+    "Litty.Tests.ZmodemUiFormattingTests.Zero_progress_line": {
+      "title": "Zero progress line",
+      "plain": "At 0% with no bytes yet, the progress line still formats cleanly instead of showing blank or invalid fields."
+    },
+    "Litty.Tests.ZmodemUiFormattingTests.Banners_and_cancel_copy": {
+      "title": "Start / transfer / cancel banners",
+      "plain": "Start, transferring, and cancelled-with-cleanup messages match the expected wording users see in the terminal."
+    },
+    "Litty.Tests.ZmodemUiFormattingTests.Sanitize_file_name": {
+      "title": "Sanitize download file names",
+      "plain": "Incoming ZMODEM names are stripped to a safe base name: paths collapse to the file name, empty becomes download.bin, and newlines become underscores.\n\nStops path traversal and ugly names when saving transfers."
+    }
+  }
+}
