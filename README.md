@@ -1,6 +1,10 @@
 # litty (LiTTY)
 
-SecureCRT-inspired SSH client for Windows that fixes a lot of the usual PuTTY gripes. Lightweight TTY (LiTTY) as a self-contained .NET 10 WPF app: copy the publish folder and run.
+SecureCRT-inspired SSH client for Windows that fixes a lot of the usual PuTTY gripes. Lightweight TTY (LiTTY) as a self-contained .NET 10 WPF app.
+
+## Download
+
+Grab the latest **single-file** build from [Releases](https://github.com/mike503/litty/releases): `litty-*-win-x64.exe`. Run it directly - no install, no unzip. (~80 MB; first launch may extract natives under `%TEMP%\.net\` once.)
 
 ## Features
 
@@ -18,8 +22,8 @@ SecureCRT-inspired SSH client for Windows that fixes a lot of the usual PuTTY gr
 
 ## Requirements
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) to build (`winget install Microsoft.DotNet.SDK.10`)
-- Target machines only need the published folder (self-contained) - no admin / no install
+- To **run**: Windows x64 only (self-contained; no .NET install)
+- To **build**: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (`winget install Microsoft.DotNet.SDK.10`)
 
 ## Build and run
 
@@ -35,7 +39,9 @@ dotnet run --project Litty.App
 .\publish.ps1
 ```
 
-Run: `publish\litty\litty.exe`
+Output: `publish\litty\litty.exe` (single file).
+
+Tagged releases (`v*`) build that exe in CI and attach it as `litty-<version>-win-x64.exe`.
 
 ## Data location
 
