@@ -38,7 +38,7 @@ public sealed class SshSessionConnection : IDisposable
 
     public string Protocol { get; }
     public string Encryption { get; }
-    public string StatusCipher => $"{Protocol}: {Encryption}";
+    public string StatusCipher => SessionStatusFormatting.FormatCipher(Protocol, Encryption);
     public bool IsConnected => !_disposed && _client.IsConnected;
 
     public event EventHandler<byte[]>? DataReceived;
@@ -54,7 +54,7 @@ public sealed class SshSessionConnection : IDisposable
         ArgumentNullException.ThrowIfNull(hostKeys);
 
         var session = request.Session;
-        var authMethods = BuildAuthMethods(session, request.Password);
+        var authMethods = SshAuthMethods.Build(session, request.Password);
         var connectionInfo = new ConnectionInfo(session.Host, session.Port, session.Username, authMethods)
         {
             Timeout = TimeSpan.FromSeconds(20),
@@ -62,51 +62,34 @@ public sealed class SshSessionConnection : IDisposable
         };
 
         var client = new SshClient(connectionInfo);
-        var keepAlive = Math.Max(0, session.KeepAliveSeconds);
-        client.KeepAliveInterval = keepAlive > 0
-            ? TimeSpan.FromSeconds(keepAlive)
-            : TimeSpan.FromMilliseconds(-1);
+        client.KeepAliveInterval = SshKeepAlive.ToInterval(session.KeepAliveSeconds);
 
         client.HostKeyReceived += (_, e) =>
         {
             var fingerprint = e.FingerPrintSHA256;
             var decision = hostKeys.Evaluate(session.Host, session.Port, e.HostKeyName, fingerprint);
-            switch (decision)
+            if (decision == HostKeyDecision.Trusted)
             {
-                case HostKeyDecision.Trusted:
-                    e.CanTrust = true;
-                    break;
-                case HostKeyDecision.Mismatch:
-                {
-                    var prompt = request.HostKeyPrompt?.Invoke(
-                        session.Host,
-                        session.Port,
-                        e.HostKeyName,
-                        fingerprint) ?? HostKeyPromptResult.Reject;
-                    e.CanTrust = prompt is HostKeyPromptResult.AcceptOnce or HostKeyPromptResult.AcceptAndSave;
-                    if (prompt == HostKeyPromptResult.AcceptAndSave)
-                        hostKeys.Trust(session.Host, session.Port, e.HostKeyName, fingerprint);
-                    break;
-                }
-                default:
-                {
-                    var prompt = request.HostKeyPrompt?.Invoke(
-                        session.Host,
-                        session.Port,
-                        e.HostKeyName,
-                        fingerprint) ?? HostKeyPromptResult.AcceptAndSave;
-                    e.CanTrust = prompt is HostKeyPromptResult.AcceptOnce or HostKeyPromptResult.AcceptAndSave;
-                    if (prompt == HostKeyPromptResult.AcceptAndSave)
-                        hostKeys.Trust(session.Host, session.Port, e.HostKeyName, fingerprint);
-                    break;
-                }
+                e.CanTrust = true;
+                return;
             }
+
+            var prompt = request.HostKeyPrompt?.Invoke(
+                session.Host,
+                session.Port,
+                e.HostKeyName,
+                fingerprint) ?? HostKeyTrustPolicy.DefaultPrompt(decision);
+
+            var action = HostKeyTrustPolicy.Resolve(decision, prompt);
+            e.CanTrust = action.CanTrust;
+            if (action.Persist)
+                hostKeys.Trust(session.Host, session.Port, e.HostKeyName, fingerprint);
         };
 
         cancellationToken.ThrowIfCancellationRequested();
         client.Connect();
 
-        var term = string.IsNullOrWhiteSpace(session.TerminalType) ? "xterm-256color" : session.TerminalType;
+        var term = TerminalDefaults.ResolveTerminalType(session.TerminalType);
         var shell = client.CreateShellStream(
             term,
             request.Columns,
@@ -187,23 +170,4 @@ public sealed class SshSessionConnection : IDisposable
             ErrorOccurred?.Invoke(this, e.Exception ?? new Exception("SSH connection error."));
     }
 
-    private static AuthenticationMethod[] BuildAuthMethods(SessionDefinition session, string? password)
-    {
-        if (session.AuthMethod == AuthMethod.PublicKey)
-        {
-            if (string.IsNullOrWhiteSpace(session.PrivateKeyPath) || !File.Exists(session.PrivateKeyPath))
-                throw new InvalidOperationException("Private key file was not found.");
-
-            PrivateKeyFile keyFile = string.IsNullOrEmpty(password)
-                ? new PrivateKeyFile(session.PrivateKeyPath)
-                : new PrivateKeyFile(session.PrivateKeyPath, password);
-
-            return [new PrivateKeyAuthenticationMethod(session.Username, keyFile)];
-        }
-
-        if (string.IsNullOrEmpty(password))
-            throw new InvalidOperationException("Password is required.");
-
-        return [new PasswordAuthenticationMethod(session.Username, password)];
-    }
 }

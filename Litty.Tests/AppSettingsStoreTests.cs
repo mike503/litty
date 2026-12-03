@@ -34,4 +34,26 @@ public class AppSettingsStoreTests
         store.TransferFolder = "   ";
         Assert.Equal(AppPaths.DefaultTransferDirectory(), store.TransferFolder);
     }
+
+    [Fact]
+    public void Corrupt_settings_file_falls_back_to_defaults()
+    {
+        using var dir = new TempDir();
+        var path = Path.Combine(dir.Path, "settings.json");
+        File.WriteAllText(path, "{ not json");
+        var store = new AppSettingsStore(path);
+        Assert.True(store.ShowConnectOnStartup);
+        Assert.False(store.AutoReconnect);
+    }
+
+    [Fact]
+    public void Show_connect_on_startup_can_be_disabled()
+    {
+        using var dir = new TempDir();
+        var path = Path.Combine(dir.Path, "settings.json");
+        var store = new AppSettingsStore(path);
+        Assert.True(store.ShowConnectOnStartup);
+        store.ShowConnectOnStartup = false;
+        Assert.False(new AppSettingsStore(path).ShowConnectOnStartup);
+    }
 }

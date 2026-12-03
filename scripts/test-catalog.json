@@ -1,13 +1,17 @@
 {
-  "notes": "These are automated regression tests for litty's core behavior: saved sessions, the password vault, host-key trust, and ZMODEM transfers. They run in CI before a release is published. A red result blocks the release.",
+  "notes": "Automated regression suite for litty features: Connect session tree/filter/editor validation, startup prefs, password and public-key auth, host-key trust, master-password vault, SSH keepalive, auto-reconnect countdown, ZMODEM, terminal defaults, clipboard gestures, and status bar formatting. Pass and fail paths are covered where practical. A red result blocks publishing a release.",
   "groups": {
     "AppSettingsStoreTests": {
-      "title": "App settings",
-      "blurb": "Preferences such as reconnect and the shared transfer folder."
+      "title": "App settings / startup",
+      "blurb": "Show Connect on startup, auto-reconnect flag, and the shared ZMODEM transfer folder."
     },
     "HostKeyStoreTests": {
-      "title": "Host key trust",
-      "blurb": "Remembering SSH server fingerprints and spotting a changed key."
+      "title": "Host key trust store",
+      "blurb": "Remembering SSH server fingerprints (SHA-256) and spotting changes."
+    },
+    "HostKeyTrustPolicyTests": {
+      "title": "Host key prompt policy",
+      "blurb": "How Accept once / Accept and save / Reject map onto trust + persist."
     },
     "PrivateKeyProbeTests": {
       "title": "Private key probe",
@@ -15,11 +19,31 @@
     },
     "SecretVaultTests": {
       "title": "Password vault",
-      "blurb": "Master-password encryption for saved session passwords."
+      "blurb": "Master-password encryption (AES-GCM / PBKDF2) for saved session passwords."
     },
     "SessionStoreTests": {
       "title": "Session store",
-      "blurb": "Saving, loading, and deleting connection profiles on disk."
+      "blurb": "Persisting connection profiles used by the Connect dialog."
+    },
+    "SessionTreeBuilderTests": {
+      "title": "Connect modal tree / filter",
+      "blurb": "Building the session tree, folders, and filter used by New/Edit/Delete workflows."
+    },
+    "SessionEditorValidationTests": {
+      "title": "Session editor validation",
+      "blurb": "New/Edit dialog rules for name, host, port, user, keepalive, and key path."
+    },
+    "SshAuthMethodsTests": {
+      "title": "Password + public-key auth",
+      "blurb": "Building SSH.NET auth methods for password and key sessions."
+    },
+    "SshKeepAliveTests": {
+      "title": "SSH keepalive",
+      "blurb": "Default 60s keepalive and mapping to the SSH client interval."
+    },
+    "ReconnectCountdownTests": {
+      "title": "Auto-reconnect countdown",
+      "blurb": "3-2-1 reconnect scheduling, cancel, and when reconnect must not start."
     },
     "ZmodemDetectorTests": {
       "title": "ZMODEM detection",
@@ -27,77 +51,261 @@
     },
     "ZmodemTransferSessionTests": {
       "title": "ZMODEM transfer",
-      "blurb": "Actually moving file bytes and cleaning up if you cancel."
+      "blurb": "Writing received files and cleaning up partials on cancel."
     },
     "ZmodemUiFormattingTests": {
-      "title": "ZMODEM status text",
-      "blurb": "Progress lines and banners meant to feel like SecureCRT."
+      "title": "ZMODEM progress text",
+      "blurb": "SecureCRT-like progress lines, banners, and safe file names."
+    },
+    "TerminalDefaultsTests": {
+      "title": "Terminal defaults",
+      "blurb": "Consolas 10pt, UTF-8, xterm-256color, 5000-line scrollback, scroll-on-keypress."
+    },
+    "TerminalInputRoutingTests": {
+      "title": "Selection / paste / shortcuts",
+      "blurb": "Auto-copy on select, right-click and Shift+Insert paste, reconnect Enter, ZMODEM cancel."
+    },
+    "SessionStatusFormattingTests": {
+      "title": "Status bar formatting",
+      "blurb": "Ready cipher text, rows x cols, emulation label, CAP/NUM emphasis."
     }
   },
   "cases": {
     "Litty.Tests.AppSettingsStoreTests.Defaults_and_persistence_round_trip": {
       "title": "Settings round-trip",
-      "plain": "Default preferences load sensibly, and saving them to disk brings back the same values after a restart.\n\nIf this fails, Options changes may not stick between launches."
+      "plain": "Default preferences load sensibly, and saving them to disk brings back the same values after a restart.\n\nCovers Show Connect on startup, Auto Reconnect, and transfer folder persistence."
     },
     "Litty.Tests.AppSettingsStoreTests.Empty_transfer_folder_falls_back_to_default": {
       "title": "Empty transfer folder falls back",
-      "plain": "Clearing the ZMODEM transfer folder setting should fall back to the default Downloads\\litty folder instead of breaking transfers.\n\nKeeps file send/receive usable even if the preference is blank."
+      "plain": "Clearing the ZMODEM transfer folder setting falls back to Downloads\\litty instead of breaking transfers."
+    },
+    "Litty.Tests.AppSettingsStoreTests.Corrupt_settings_file_falls_back_to_defaults": {
+      "title": "Corrupt settings recover to defaults",
+      "plain": "If settings.json is garbage, litty starts with safe defaults (Show Connect on startup = on, Auto Reconnect = off) instead of crashing."
+    },
+    "Litty.Tests.AppSettingsStoreTests.Show_connect_on_startup_can_be_disabled": {
+      "title": "Show Connect on startup can be turned off",
+      "plain": "The optional startup Connect dialog preference can be disabled and reloads as false."
     },
     "Litty.Tests.HostKeyStoreTests.Evaluate_unknown_then_trust_then_mismatch": {
       "title": "Trust unknown, then catch mismatch",
-      "plain": "First connection to a host is Unknown, trusting it stores the fingerprint, and a different key later is reported as a mismatch.\n\nThis is the MITM / host-key-changed warning path."
+      "plain": "First connection is Unknown, trusting stores the SHA-256 fingerprint, and a different key later is a mismatch (MITM / key-changed warning)."
+    },
+    "Litty.Tests.HostKeyStoreTests.Algorithm_change_is_mismatch": {
+      "title": "Algorithm change is mismatch",
+      "plain": "Same fingerprint with a different host-key algorithm is treated as a mismatch, not trusted."
+    },
+    "Litty.Tests.HostKeyStoreTests.Trust_overwrites_previous_fingerprint": {
+      "title": "Trust overwrites old fingerprint",
+      "plain": "Accepting a new host key replaces the previous record so only the new fingerprint is trusted."
+    },
+    "Litty.Tests.HostKeyTrustPolicyTests.Trusted_always_allows_without_persist": {
+      "title": "Already-trusted keys skip prompts",
+      "plain": "When the store already trusts a key, the connection is allowed without saving again - even if a prompt result would have been Reject."
+    },
+    "Litty.Tests.HostKeyTrustPolicyTests.Unknown_and_mismatch_honor_prompt": {
+      "title": "Prompt Accept/Reject mapping",
+      "plain": "Accept and save trusts + persists; Accept once trusts without save; Reject blocks. Applies to Unknown and Mismatch decisions."
+    },
+    "Litty.Tests.HostKeyTrustPolicyTests.Default_prompt_saves_unknown_rejects_mismatch": {
+      "title": "Default prompt without UI",
+      "plain": "If no UI can ask: unknown hosts default to Accept and save; mismatches default to Reject."
     },
     "Litty.Tests.PrivateKeyProbeTests.Missing_file_returns_false": {
       "title": "Missing key file",
-      "plain": "If the configured private key path does not exist, the probe reports that it is not passphrase-protected (there is nothing to unlock).\n\nAvoids false prompts when the path is wrong."
+      "plain": "A missing private key path is not treated as passphrase-protected, so we do not show a useless unlock prompt."
     },
     "Litty.Tests.PrivateKeyProbeTests.Unencrypted_openssh_key_returns_false": {
       "title": "Unencrypted OpenSSH key",
-      "plain": "A normal unencrypted OpenSSH private key should not ask for a passphrase.\n\nPassphrase prompts should only appear when the key is actually encrypted."
+      "plain": "A normal unencrypted OpenSSH private key should not ask for a passphrase."
     },
     "Litty.Tests.SecretVaultTests.Create_unlock_encrypt_decrypt_and_reject_bad_password": {
       "title": "Vault create, unlock, reject bad password",
-      "plain": "Creating a vault with a master password, sealing a session password, locking, then unlocking again decrypts correctly. The wrong master password is rejected.\n\nCore guarantee that saved passwords stay encrypted at rest."
+      "plain": "Create vault, seal a session password, lock, unlock with the right master password, reject the wrong one."
+    },
+    "Litty.Tests.SecretVaultTests.Encrypt_decrypt_while_locked_fail": {
+      "title": "Locked vault refuses encrypt/decrypt",
+      "plain": "After Lock(), Encrypt/Decrypt throw instead of silently operating without a key."
+    },
+    "Litty.Tests.SecretVaultTests.Empty_master_password_rejected_on_create": {
+      "title": "Empty master password rejected",
+      "plain": "Creating a vault with a blank master password fails - empty secrets are not allowed."
+    },
+    "Litty.Tests.SecretVaultTests.Garbage_sealed_payload_fails_decrypt": {
+      "title": "Garbage ciphertext fails decrypt",
+      "plain": "Truncated or non-base64 sealed payloads fail closed instead of returning junk plaintext."
     },
     "Litty.Tests.SessionStoreTests.Upsert_get_delete_and_reload": {
       "title": "Session upsert, get, delete, reload",
-      "plain": "Adding or updating a session, reading it back, deleting it, and reloading from disk all behave as expected.\n\nProtects the Connect dialog session list against silent data loss."
+      "plain": "Connect dialog New/Edit/Delete persistence: add/update, read, delete, reload from disk."
+    },
+    "Litty.Tests.SessionTreeBuilderTests.Filter_matches_name_host_user_folder_case_insensitive": {
+      "title": "Connect filter matches fields",
+      "plain": "The Connect modal filter matches session name, host, username, and folder case-insensitively."
+    },
+    "Litty.Tests.SessionTreeBuilderTests.Empty_filter_includes_all_and_groups_folders": {
+      "title": "Tree groups folders",
+      "plain": "With no filter, sessions appear under folder nodes (or directly under Sessions when folder is blank)."
+    },
+    "Litty.Tests.SessionTreeBuilderTests.Filter_with_no_matches_yields_empty_tree": {
+      "title": "Filter with no matches is empty",
+      "plain": "A filter that matches nothing yields an empty tree (no false session selection)."
+    },
+    "Litty.Tests.SessionTreeBuilderTests.FirstSession_skips_folder_nodes": {
+      "title": "First session skips folders",
+      "plain": "Selecting/defaulting a session walks past folder nodes; FindById only hits real sessions."
+    },
+    "Litty.Tests.SessionEditorValidationTests.Accepts_valid_password_session": {
+      "title": "Valid session editor input passes",
+      "plain": "A complete password-auth session (name, host, port, user, keepalive) validates successfully."
+    },
+    "Litty.Tests.SessionEditorValidationTests.Rejects_missing_name_host_user": {
+      "title": "Missing name/host/user rejected",
+      "plain": "New/Edit refuses blank name, host, or username with a clear error."
+    },
+    "Litty.Tests.SessionEditorValidationTests.Rejects_bad_ports": {
+      "title": "Bad ports rejected",
+      "plain": "Port must be 1-65535; 0, 65536, and non-numbers fail."
+    },
+    "Litty.Tests.SessionEditorValidationTests.Rejects_bad_keepalive": {
+      "title": "Bad keepalive rejected",
+      "plain": "Keepalive must parse as an integer >= 0."
+    },
+    "Litty.Tests.SessionEditorValidationTests.Accepts_zero_keepalive_disabled": {
+      "title": "Keepalive 0 means disabled",
+      "plain": "Entering 0 is valid and means keepalive is turned off."
+    },
+    "Litty.Tests.SessionEditorValidationTests.Public_key_requires_path": {
+      "title": "Public-key auth requires path",
+      "plain": "Choosing public-key auth without a key path fails validation."
+    },
+    "Litty.Tests.SessionEditorValidationTests.Public_key_with_path_passes": {
+      "title": "Public-key auth with path passes",
+      "plain": "Public-key auth with a non-empty key path validates (file existence is checked at connect time)."
+    },
+    "Litty.Tests.SshAuthMethodsTests.Password_auth_builds_password_method": {
+      "title": "Password auth builds SSH method",
+      "plain": "Password sessions produce a PasswordAuthenticationMethod for SSH.NET."
+    },
+    "Litty.Tests.SshAuthMethodsTests.Password_auth_without_password_fails": {
+      "title": "Password auth without password fails",
+      "plain": "Password auth with null/empty password throws - connect cannot proceed silently."
+    },
+    "Litty.Tests.SshAuthMethodsTests.Public_key_missing_path_fails": {
+      "title": "Public-key missing path fails",
+      "plain": "Public-key auth with no path throws before contacting the server."
+    },
+    "Litty.Tests.SshAuthMethodsTests.Public_key_missing_file_fails": {
+      "title": "Public-key missing file fails",
+      "plain": "Public-key auth pointing at a non-existent file throws."
+    },
+    "Litty.Tests.SshAuthMethodsTests.Public_key_unencrypted_builds_private_key_method": {
+      "title": "Unencrypted key builds SSH method",
+      "plain": "A real unencrypted OpenSSH private key builds a PrivateKeyAuthenticationMethod."
+    },
+    "Litty.Tests.SshKeepAliveTests.Default_session_keepalive_is_60": {
+      "title": "Default keepalive is 60 seconds",
+      "plain": "New sessions default to 60s keepalive, matching the README."
+    },
+    "Litty.Tests.SshKeepAliveTests.Interval_maps_positive_seconds": {
+      "title": "Keepalive maps to SSH interval",
+      "plain": "Positive seconds become TimeSpan.FromSeconds for SSH.NET KeepAliveInterval."
+    },
+    "Litty.Tests.SshKeepAliveTests.Interval_zero_or_negative_disables": {
+      "title": "Keepalive 0 disables interval",
+      "plain": "0 or negative values disable keepalive via a negative SSH.NET interval."
+    },
+    "Litty.Tests.ReconnectCountdownTests.ShouldStart_requires_offer_setting_session_and_not_user_disconnect": {
+      "title": "When auto-reconnect may start",
+      "plain": "Countdown only starts when offered, Auto Reconnect is on, a session exists, and the user did not Disconnect."
+    },
+    "Litty.Tests.ReconnectCountdownTests.Tick_and_firing_status_text": {
+      "title": "Countdown status wording",
+      "plain": "Status text uses Reconnecting in N... then Reconnecting... (and Not connected when idle)."
+    },
+    "Litty.Tests.ReconnectCountdownTests.RunAsync_counts_down_then_reconnects": {
+      "title": "Countdown then reconnect fires",
+      "plain": "3-2-1 ticks report status, then the reconnect callback runs."
+    },
+    "Litty.Tests.ReconnectCountdownTests.RunAsync_cancel_mid_countdown_does_not_reconnect": {
+      "title": "Cancel mid-countdown skips reconnect",
+      "plain": "Cancelling during the countdown throws OperationCanceledException and must not call reconnect."
     },
     "Litty.Tests.ZmodemDetectorTests.Detects_hex_zrqinit_as_receive": {
       "title": "Detect ZRQINIT (we receive)",
-      "plain": "Hex-encoded ZRQINIT from the peer means the remote wants to send us a file, so litty should enter receive mode.\n\nWithout this, downloads never auto-start."
+      "plain": "Hex ZRQINIT means the remote wants to send us a file - enter receive mode."
     },
     "Litty.Tests.ZmodemDetectorTests.Detects_hex_zrinit_as_send": {
       "title": "Detect ZRINIT (we send)",
-      "plain": "Hex-encoded ZRINIT means the remote is ready to receive, so litty should offer/send a file.\n\nWithout this, uploads never auto-start."
+      "plain": "Hex ZRINIT means the remote is ready to receive - enter send mode."
     },
     "Litty.Tests.ZmodemDetectorTests.Detects_lrzsz_text_cues": {
-      "title": "Detect lrzsz text cues",
-      "plain": "Plain-text cues from common lrzsz tools are recognized as ZMODEM start signals.\n\nCovers real-world servers that print a banner before binary framing."
+      "title": "Detect lrzsz text cues / ignore normal text",
+      "plain": "lrzsz banners are recognized; ordinary shell text returns None so the terminal is not interrupted."
     },
     "Litty.Tests.ZmodemTransferSessionTests.Receive_writes_file_successfully": {
       "title": "Receive writes a complete file",
-      "plain": "A full in-memory ZMODEM receive lands the file in the transfer folder with the expected contents and reports success.\n\nEnd-to-end check that the protocol session and disk write cooperate."
+      "plain": "A full ZMODEM receive lands the file in the transfer folder with expected contents."
     },
     "Litty.Tests.ZmodemTransferSessionTests.Cancel_during_receive_removes_partial_file": {
       "title": "Cancel removes partial download",
-      "plain": "If you cancel mid-receive, the incomplete file is deleted and the UI is told it was cancelled with partial cleanup.\n\nPrevents leftover half-files after Esc / Ctrl+C."
+      "plain": "Cancelling mid-receive deletes the incomplete file and reports cancelled cleanup."
     },
     "Litty.Tests.ZmodemUiFormattingTests.Progress_line_matches_securecrt_columns": {
       "title": "Progress line columns",
-      "plain": "The yellow progress line includes percent, KB transferred, speed, elapsed time, and error count in a SecureCRT-like layout (no thousands commas).\n\nKeeps the status line readable and familiar."
+      "plain": "Progress includes percent, KB, speed, elapsed, and errors in a SecureCRT-like layout."
     },
     "Litty.Tests.ZmodemUiFormattingTests.Zero_progress_line": {
       "title": "Zero progress line",
-      "plain": "At 0% with no bytes yet, the progress line still formats cleanly instead of showing blank or invalid fields."
+      "plain": "At 0% the progress line still formats cleanly."
     },
     "Litty.Tests.ZmodemUiFormattingTests.Banners_and_cancel_copy": {
       "title": "Start / transfer / cancel banners",
-      "plain": "Start, transferring, and cancelled-with-cleanup messages match the expected wording users see in the terminal."
+      "plain": "Start, transferring, and cancelled-with-cleanup messages match expected wording."
     },
     "Litty.Tests.ZmodemUiFormattingTests.Sanitize_file_name": {
       "title": "Sanitize download file names",
-      "plain": "Incoming ZMODEM names are stripped to a safe base name: paths collapse to the file name, empty becomes download.bin, and newlines become underscores.\n\nStops path traversal and ugly names when saving transfers."
+      "plain": "Incoming names collapse to a safe base name (no path traversal; empty becomes download.bin)."
+    },
+    "Litty.Tests.TerminalDefaultsTests.Matches_readme_terminal_defaults": {
+      "title": "Terminal defaults match README",
+      "plain": "Consolas 10pt, 5000-line scrollback, scroll-on-keypress, UTF-8, xterm-256color are the coded defaults."
+    },
+    "Litty.Tests.TerminalDefaultsTests.New_session_uses_xterm_256color": {
+      "title": "New session term type is xterm-256color",
+      "plain": "Fresh SessionDefinition instances default to xterm-256color for 256-color support."
+    },
+    "Litty.Tests.TerminalDefaultsTests.ResolveTerminalType_falls_back_when_blank": {
+      "title": "Blank term type falls back",
+      "plain": "Null/blank terminal type falls back to xterm-256color; explicit values are kept."
+    },
+    "Litty.Tests.TerminalInputRoutingTests.Selection_auto_copies_when_present": {
+      "title": "Selection auto-copies",
+      "plain": "When the terminal has a selection, the gesture routes to CopySelection; empty selection does nothing."
+    },
+    "Litty.Tests.TerminalInputRoutingTests.Right_click_pastes": {
+      "title": "Right-click pastes",
+      "plain": "Right-click is routed to Paste (clipboard into the terminal)."
+    },
+    "Litty.Tests.TerminalInputRoutingTests.Shift_insert_pastes": {
+      "title": "Shift+Insert pastes",
+      "plain": "Shift+Insert is routed to Paste, matching classic terminal paste."
+    },
+    "Litty.Tests.TerminalInputRoutingTests.Enter_reconnects_only_when_available": {
+      "title": "Enter reconnects when idle",
+      "plain": "Bare Enter reconnects only when the window is free for a session and a prior session exists; modifiers block it."
+    },
+    "Litty.Tests.TerminalInputRoutingTests.Zmodem_escape_and_ctrl_c_cancel": {
+      "title": "Esc/Ctrl+C cancel ZMODEM",
+      "plain": "During ZMODEM, Escape or Ctrl+C cancel the transfer; Escape does nothing when ZMODEM is idle."
+    },
+    "Litty.Tests.TerminalInputRoutingTests.Alt_c_shows_connect_alt_enter_fullscreen": {
+      "title": "Alt+C Connect / Alt+Enter fullscreen",
+      "plain": "Alt+C opens Connect; Alt+Enter toggles fullscreen."
+    },
+    "Litty.Tests.SessionStatusFormattingTests.Cipher_size_emulation_and_lock_labels": {
+      "title": "Status bar cipher / size / CAP / NUM",
+      "plain": "Formats ssh2 cipher text, 'N Rows, M Cols', emulation label, disconnected cipher, and CAP/NUM capitalization for on/off."
     }
   }
 }

@@ -142,7 +142,7 @@
             </StatusBarItem>
             <Separator/>
             <StatusBarItem MinWidth="160">
-                <TextBlock x:Name="StatusCipher" Text="ssh2: —" Margin="8,0"/>
+                <TextBlock x:Name="StatusCipher" Text="ssh2: -" Margin="8,0"/>
             </StatusBarItem>
             <Separator/>
             <StatusBarItem MinWidth="130">

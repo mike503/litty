@@ -43,7 +43,7 @@ dotnet run --project Litty.App
 
 ### Tests
 
-Regression coverage today is focused on **core** behavior (settings, sessions, vault, host keys, private-key probe, ZMODEM detect/transfer/UI text) - about 19 automated cases. There is no WPF UI / end-to-end harness yet. Releases refuse to publish unless this suite is green, and the HTML report is attached next to the exe.
+Regression coverage targets **every listed feature** with pass and fail cases where practical (Connect tree/filter/editor validation, startup prefs, password + public-key auth, host-key trust, vault, keepalive, auto-reconnect countdown, ZMODEM, terminal defaults, clipboard gestures, status bar). Logic lives in `Litty.Core` so it can run headless; there is no full WPF UI automation harness yet. Releases refuse to publish unless this suite is green, and the HTML report is attached next to the exe.
 
 ```powershell
 .\scripts\Run-Tests.ps1

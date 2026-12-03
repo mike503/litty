@@ -71,42 +71,23 @@ public partial class SessionEditorDialog : Window
     {
         ErrorText.Visibility = Visibility.Collapsed;
 
-        if (string.IsNullOrWhiteSpace(NameBox.Text))
-        {
-            ShowError("Name is required.");
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(HostBox.Text))
-        {
-            ShowError("Host is required.");
-            return;
-        }
-
-        if (!int.TryParse(PortBox.Text.Trim(), out var port) || port is < 1 or > 65535)
-        {
-            ShowError("Port must be 1–65535.");
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(UserBox.Text))
-        {
-            ShowError("Username is required.");
-            return;
-        }
-
-        if (!int.TryParse(KeepAliveBox.Text.Trim(), out var keepAlive) || keepAlive < 0)
-        {
-            ShowError("Keepalive must be 0 or greater.");
-            return;
-        }
-
         var isKey = AuthBox.SelectedItem is ComboBoxItem { Tag: "PublicKey" };
-        if (isKey && string.IsNullOrWhiteSpace(KeyPathBox.Text))
+        var validation = SessionEditorValidation.Validate(new SessionEditorInput(
+            NameBox.Text,
+            HostBox.Text,
+            PortBox.Text,
+            UserBox.Text,
+            KeepAliveBox.Text,
+            isKey,
+            KeyPathBox.Text));
+        if (!validation.Ok)
         {
-            ShowError("Private key path is required.");
+            ShowError(validation.Error ?? "Invalid session.");
             return;
         }
+
+        var port = validation.Port;
+        var keepAlive = validation.KeepAliveSeconds;
 
         var passwordTyped = PasswordBox.Password;
         var passwordUnchanged = _hadSavedPassword && passwordTyped == "********";

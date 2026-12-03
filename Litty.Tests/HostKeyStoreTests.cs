@@ -19,4 +19,24 @@ public class HostKeyStoreTests
         var reloaded = new HostKeyStore(path);
         Assert.Equal(HostKeyDecision.Trusted, reloaded.Evaluate("h", 22, "ssh-ed25519", "AAA"));
     }
+
+    [Fact]
+    public void Algorithm_change_is_mismatch()
+    {
+        using var dir = new TempDir();
+        var store = new HostKeyStore(Path.Combine(dir.Path, "known_hosts.json"));
+        store.Trust("h", 22, "ssh-ed25519", "AAA");
+        Assert.Equal(HostKeyDecision.Mismatch, store.Evaluate("h", 22, "ssh-rsa", "AAA"));
+    }
+
+    [Fact]
+    public void Trust_overwrites_previous_fingerprint()
+    {
+        using var dir = new TempDir();
+        var store = new HostKeyStore(Path.Combine(dir.Path, "known_hosts.json"));
+        store.Trust("h", 22, "ssh-ed25519", "OLD");
+        store.Trust("h", 22, "ssh-ed25519", "NEW");
+        Assert.Equal(HostKeyDecision.Trusted, store.Evaluate("h", 22, "ssh-ed25519", "NEW"));
+        Assert.Equal(HostKeyDecision.Mismatch, store.Evaluate("h", 22, "ssh-ed25519", "OLD"));
+    }
 }

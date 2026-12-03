@@ -22,7 +22,7 @@ namespace Litty.App.Windows;
 
 public partial class TerminalWindow : Window
 {
-    private const double FontSizeDip = 10.0 * 96.0 / 72.0;
+    private static double FontSizeDip => TerminalDefaults.FontSizeDip;
 
     private static readonly ImageSource ConnectedIcon = LoadIcon("connected.png");
     private static readonly ImageSource DisconnectedIcon = LoadIcon("disconnected.png");
@@ -99,15 +99,15 @@ public partial class TerminalWindow : Window
         {
             Columns = _cols,
             Rows = _rows,
-            Scrollback = 5000,
-            FontFamily = "Consolas",
+            Scrollback = TerminalDefaults.ScrollbackLines,
+            FontFamily = TerminalDefaults.FontFamily,
             FontSize = FontSizeDip,
-            ScrollOnUserInput = true,
+            ScrollOnUserInput = TerminalDefaults.ScrollOnUserInput,
             ConvertEol = false,
         });
 
         TerminalView.Terminal = _terminal;
-        TerminalView.FontFamily = new FontFamily("Consolas");
+        TerminalView.FontFamily = new FontFamily(TerminalDefaults.FontFamily);
         TerminalView.FontSize = FontSizeDip;
         TerminalView.Padding = new Thickness(3);
         TerminalView.TerminalTheme = TerminalTheme.Default;
@@ -193,9 +193,7 @@ public partial class TerminalWindow : Window
         _reconnectSession = CloneSession(session);
         _reconnectPassword = password;
         _sessionDisplayName = session.Name;
-        StatusEmulation.Text = string.IsNullOrWhiteSpace(session.TerminalType)
-            ? "Xterm"
-            : session.TerminalType;
+        StatusEmulation.Text = SessionStatusFormatting.FormatEmulation(session.TerminalType);
         UpdateChrome(connected: false);
 
         await ConnectAsync();
@@ -210,7 +208,7 @@ public partial class TerminalWindow : Window
         _userDisconnect = false;
         _cts = new CancellationTokenSource();
         StatusReady.Text = "Connecting…";
-        StatusCipher.Text = "ssh2: —";
+        StatusCipher.Text = SessionStatusFormatting.DisconnectedCipher;
         SetCursorBlink(true);
         await ShowCursorAsync();
 
@@ -408,7 +406,7 @@ public partial class TerminalWindow : Window
     {
         var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         var typeface = new Typeface(
-            new FontFamily("Consolas"),
+            new FontFamily(TerminalDefaults.FontFamily),
             FontStyles.Normal,
             FontWeights.Normal,
             FontStretches.Normal);
@@ -427,7 +425,8 @@ public partial class TerminalWindow : Window
         return (width, height);
     }
 
-    private void UpdateSizeStatus() => StatusSize.Text = $"{_rows} Rows, {_cols} Cols";
+    private void UpdateSizeStatus() =>
+        StatusSize.Text = SessionStatusFormatting.FormatSize(_rows, _cols);
 
     private void UpdateChrome(bool connected)
     {
@@ -446,7 +445,7 @@ public partial class TerminalWindow : Window
 
     private async void TerminalView_SelectionChanged(object sender, EventArgs e)
     {
-        if (!TerminalView.HasSelection)
+        if (TerminalInputRouting.OnSelectionChanged(TerminalView.HasSelection) != TerminalInputAction.CopySelection)
             return;
         try
         {
@@ -461,7 +460,8 @@ public partial class TerminalWindow : Window
     private async void TerminalView_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
     {
         e.Handled = true;
-        await PasteFromClipboardAsync();
+        if (TerminalInputRouting.OnRightClick() == TerminalInputAction.Paste)
+            await PasteFromClipboardAsync();
     }
 
     private async void Window_PreviewKeyDown(object sender, KeyEventArgs e) =>
@@ -477,53 +477,65 @@ public partial class TerminalWindow : Window
 
         UpdateLockKeyIndicators();
 
-        if (_zmodem is not null
-            && (e.Key == Key.Escape
-                || (e.Key == Key.C && Keyboard.Modifiers == ModifierKeys.Control)))
-        {
-            e.Handled = true;
-            _zmodemCancelFromCtrlC = e.Key == Key.C;
-            CancelZmodem("Cancelled by user.");
-            return;
-        }
+        var action = TerminalInputRouting.OnKey(
+            MapKey(e.Key),
+            MapModifiers(Keyboard.Modifiers),
+            new TerminalInputContext(
+                ZmodemActive: _zmodem is not null,
+                SessionAvailableForReconnect: IsAvailableForSession,
+                HasReconnectSession: _reconnectSession is not null,
+                HasSelection: TerminalView.HasSelection));
 
-        if (e.Key == Key.A && Keyboard.Modifiers == ModifierKeys.Control)
+        switch (action)
         {
-            e.Handled = true;
-            if (IsSessionActive)
-                _connection?.Write("\u0001");
-            return;
+            case TerminalInputAction.CancelZmodem:
+                e.Handled = true;
+                _zmodemCancelFromCtrlC = e.Key == Key.C;
+                CancelZmodem("Cancelled by user.");
+                return;
+            case TerminalInputAction.SendCtrlA:
+                e.Handled = true;
+                if (IsSessionActive)
+                    _connection?.Write("\u0001");
+                return;
+            case TerminalInputAction.ShowConnect:
+                e.Handled = true;
+                ShowConnectDialog();
+                return;
+            case TerminalInputAction.ToggleFullScreen:
+                e.Handled = true;
+                ToggleFullScreen();
+                return;
+            case TerminalInputAction.Reconnect:
+                e.Handled = true;
+                await StartSessionAsync(_reconnectSession!, _reconnectPassword);
+                return;
+            case TerminalInputAction.Paste:
+                e.Handled = true;
+                await PasteFromClipboardAsync();
+                return;
         }
+    }
 
-        if (e.Key == Key.C && Keyboard.Modifiers == ModifierKeys.Alt)
-        {
-            e.Handled = true;
-            ShowConnectDialog();
-            return;
-        }
+    private static TerminalKey MapKey(Key key) => key switch
+    {
+        Key.Escape => TerminalKey.Escape,
+        Key.C => TerminalKey.C,
+        Key.A => TerminalKey.A,
+        // Key.Enter and Key.Return are the same value in WPF.
+        Key.Enter => TerminalKey.Enter,
+        Key.Insert => TerminalKey.Insert,
+        _ => TerminalKey.None,
+    };
 
-        if (e.Key is Key.Enter or Key.Return && Keyboard.Modifiers == ModifierKeys.Alt)
-        {
-            e.Handled = true;
-            ToggleFullScreen();
-            return;
-        }
-
-        if (e.Key is Key.Enter or Key.Return
-            && (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Shift | ModifierKeys.Windows)) == 0
-            && IsAvailableForSession
-            && _reconnectSession is not null)
-        {
-            e.Handled = true;
-            await StartSessionAsync(_reconnectSession, _reconnectPassword);
-            return;
-        }
-
-        if (e.Key == Key.Insert && Keyboard.Modifiers == ModifierKeys.Shift)
-        {
-            e.Handled = true;
-            await PasteFromClipboardAsync();
-        }
+    private static TerminalModifiers MapModifiers(ModifierKeys mods)
+    {
+        var result = TerminalModifiers.None;
+        if (mods.HasFlag(ModifierKeys.Control)) result |= TerminalModifiers.Control;
+        if (mods.HasFlag(ModifierKeys.Alt)) result |= TerminalModifiers.Alt;
+        if (mods.HasFlag(ModifierKeys.Shift)) result |= TerminalModifiers.Shift;
+        if (mods.HasFlag(ModifierKeys.Windows)) result |= TerminalModifiers.Windows;
+        return result;
     }
 
     private async void CopyAllScrollback_Click(object sender, RoutedEventArgs e)
@@ -650,7 +662,7 @@ public partial class TerminalWindow : Window
         EndZmodem();
         DisposeConnection();
         StatusReady.Text = "Not connected";
-        StatusCipher.Text = "ssh2: —";
+        StatusCipher.Text = SessionStatusFormatting.DisconnectedCipher;
         _session = null;
         _password = null;
         UpdateChrome(connected: false);
@@ -659,10 +671,11 @@ public partial class TerminalWindow : Window
         await WriteLocalBannerAsync(message);
         TerminalView.Focus();
 
-        if (!offerAutoReconnect
-            || !_launcher.AutoReconnect
-            || _reconnectSession is null
-            || _userDisconnect)
+        if (!ReconnectCountdown.ShouldStart(
+                offerAutoReconnect,
+                _launcher.AutoReconnect,
+                _reconnectSession is not null,
+                _userDisconnect))
         {
             return;
         }
@@ -673,22 +686,23 @@ public partial class TerminalWindow : Window
 
         try
         {
-            for (var seconds = 3; seconds >= 1; seconds--)
-            {
-                token.ThrowIfCancellationRequested();
-                StatusReady.Text = $"Reconnecting in {seconds}…";
-                await Task.Delay(1000, token);
-            }
-
-            token.ThrowIfCancellationRequested();
-            StatusReady.Text = "Reconnecting…";
-            if (!_userDisconnect && _reconnectSession is not null && !_connecting)
-                await StartSessionAsync(_reconnectSession, _reconnectPassword);
+            await ReconnectCountdown.RunAsync(
+                status =>
+                {
+                    StatusReady.Text = status;
+                    return Task.CompletedTask;
+                },
+                async ct =>
+                {
+                    if (!_userDisconnect && _reconnectSession is not null && !_connecting)
+                        await StartSessionAsync(_reconnectSession, _reconnectPassword);
+                },
+                token);
         }
         catch (OperationCanceledException)
         {
             if (!_userDisconnect)
-                StatusReady.Text = "Not connected";
+                StatusReady.Text = ReconnectCountdown.IdleStatus;
         }
     }
 
@@ -1061,7 +1075,7 @@ public partial class TerminalWindow : Window
     {
         TerminalView.RenderOptions = new TerminalRenderOptions
         {
-            FontFamily = "Consolas",
+            FontFamily = TerminalDefaults.FontFamily,
             FontSize = FontSizeDip,
             CursorBlink = enabled,
             CursorStyle = TerminalCursorStyle.Block,

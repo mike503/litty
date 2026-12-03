@@ -72,42 +72,15 @@ public partial class LauncherViewModel : ObservableObject
         var selectedId = SelectedSession?.Id;
         TreeRoots.Clear();
 
-        IEnumerable<SessionDefinition> query = _sessions.Sessions;
-        if (!string.IsNullOrWhiteSpace(FilterText))
-        {
-            var filter = FilterText.Trim();
-            query = query.Where(s =>
-                s.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)
-                || s.Host.Contains(filter, StringComparison.OrdinalIgnoreCase)
-                || s.Username.Contains(filter, StringComparison.OrdinalIgnoreCase)
-                || s.Folder.Contains(filter, StringComparison.OrdinalIgnoreCase));
-        }
-
-        var sessions = query.OrderBy(s => s.Folder).ThenBy(s => s.Name).ToList();
-        var root = new SessionTreeNode("Sessions");
-        var folders = new Dictionary<string, SessionTreeNode>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var session in sessions)
-        {
-            SessionTreeNode parent = root;
-            var folderName = string.IsNullOrWhiteSpace(session.Folder) ? null : session.Folder.Trim();
-            if (folderName is not null)
-            {
-                if (!folders.TryGetValue(folderName, out var folderNode))
-                {
-                    folderNode = new SessionTreeNode(folderName);
-                    folders[folderName] = folderNode;
-                    root.Children.Add(folderNode);
-                }
-                parent = folderNode;
-            }
-
-            parent.Children.Add(new SessionTreeNode(session.Name, session));
-        }
-
+        var dataRoot = SessionTreeBuilder.Build(_sessions.Sessions, FilterText);
+        var root = ToUiNode(dataRoot);
         TreeRoots.Add(root);
-        SelectedNode = FindById(root, selectedId) ?? FirstSession(root);
-        StatusText = $"{sessions.Count} session(s)";
+
+        var restore = selectedId is Guid id
+            ? FindUiById(root, id)
+            : FirstUiSession(root);
+        SelectedNode = restore;
+        StatusText = $"{CountSessions(dataRoot)} session(s)";
     }
 
     public SessionDefinition CreateBlank() => new()
@@ -120,7 +93,7 @@ public partial class LauncherViewModel : ObservableObject
     {
         _sessions.Upsert(session);
         Reload();
-        SelectedNode = FindById(TreeRoots[0], session.Id);
+        SelectedNode = FindUiById(TreeRoots[0], session.Id);
     }
 
     public void DeleteSelected()
@@ -155,28 +128,44 @@ public partial class LauncherViewModel : ObservableObject
 
     public SecretVault Vault => _vault;
 
-    private static SessionTreeNode? FindById(SessionTreeNode node, Guid? id)
+    private static SessionTreeNode ToUiNode(SessionTreeNodeData data)
     {
-        if (id is null)
-            return null;
+        var node = data.Session is null
+            ? new SessionTreeNode(data.Title)
+            : new SessionTreeNode(data.Title, data.Session);
+        foreach (var child in data.Children)
+            node.Children.Add(ToUiNode(child));
+        return node;
+    }
+
+    private static int CountSessions(SessionTreeNodeData node)
+    {
+        var count = node.Session is null ? 0 : 1;
+        foreach (var child in node.Children)
+            count += CountSessions(child);
+        return count;
+    }
+
+    private static SessionTreeNode? FindUiById(SessionTreeNode node, Guid id)
+    {
         if (node.Session?.Id == id)
             return node;
         foreach (var child in node.Children)
         {
-            var found = FindById(child, id);
+            var found = FindUiById(child, id);
             if (found is not null)
                 return found;
         }
         return null;
     }
 
-    private static SessionTreeNode? FirstSession(SessionTreeNode node)
+    private static SessionTreeNode? FirstUiSession(SessionTreeNode node)
     {
         if (!node.IsFolder && node.Session is not null)
             return node;
         foreach (var child in node.Children)
         {
-            var found = FirstSession(child);
+            var found = FirstUiSession(child);
             if (found is not null)
                 return found;
         }
