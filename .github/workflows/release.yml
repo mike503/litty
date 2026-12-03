@@ -36,17 +36,37 @@ jobs:
           path: TestResults/litty-*-test-report.html
           if-no-files-found: warn
 
-      - name: Publish single-file
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          $iscc = @(
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "${env:ProgramFiles}\Inno Setup 6\ISCC.exe",
+            "${env:LocalAppData}\Programs\Inno Setup 6\ISCC.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) { throw "ISCC.exe not found after Inno Setup install" }
+          & $iscc /? | Select-Object -First 2
+
+      - name: Publish standalone + installer
         shell: pwsh
         run: |
           ./publish.ps1
-          $exe = "publish/litty/litty.exe"
-          if (-not (Test-Path $exe)) { throw "Missing $exe" }
           $ver = "${{ github.ref_name }}".TrimStart("v")
-          $out = "litty-$ver-win-x64.exe"
-          Copy-Item $exe $out
-          "ASSET=$out" | Out-File -FilePath $env:GITHUB_ENV -Append
-          "SIZE_MB=$([math]::Round((Get-Item $out).Length / 1MB, 1))" | Out-File -FilePath $env:GITHUB_ENV -Append
+          $standaloneSrc = "publish/litty/litty.exe"
+          $setupSrc = "publish/installer/litty-$ver-win-x64-setup.exe"
+          if (-not (Test-Path $standaloneSrc)) { throw "Missing $standaloneSrc" }
+          if (-not (Test-Path $setupSrc)) { throw "Missing $setupSrc" }
+
+          $standalone = "litty-$ver-win-x64.exe"
+          $setup = "litty-$ver-win-x64-setup.exe"
+          Copy-Item $standaloneSrc $standalone
+          Copy-Item $setupSrc $setup
+
+          "STANDALONE=$standalone" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "SETUP=$setup" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "STANDALONE_MB=$([math]::Round((Get-Item $standalone).Length / 1MB, 1))" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "SETUP_MB=$([math]::Round((Get-Item $setup).Length / 1MB, 1))" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - name: Create GitHub Release
         env:
@@ -54,9 +74,20 @@ jobs:
         shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}"
-          $asset = $env:ASSET
+          $standalone = $env:STANDALONE
+          $setup = $env:SETUP
           $report = $env:REPORT
           if (-not (Test-Path $report)) { throw "Missing test report: $report" }
           $reportLeaf = Split-Path -Leaf $report
-          $notes = "Portable single-file build for Windows x64.`n`n- $asset (~$($env:SIZE_MB) MB) - run directly, no install / unzip`n- $reportLeaf - HTML regression test report (pass/fail + plain-English intent)"
-          gh release create $tag $asset $report --title $tag --notes $notes
+          $notes = @"
+          Windows x64 builds:
+
+          - $setup (~$($env:SETUP_MB) MB) - installer (Start Menu + uninstall; silent: /VERYSILENT /NORESTART)
+          - $standalone (~$($env:STANDALONE_MB) MB) - portable single-file exe (no install)
+          - $reportLeaf - HTML regression test report
+
+          Session data lives under %LocalAppData%\litty\ (kept on uninstall).
+          "@
+          # Normalize newlines for gh
+          $notes = $notes -replace "`r`n", "`n"
+          gh release create $tag $setup $standalone $report --title $tag --notes $notes

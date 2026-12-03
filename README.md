@@ -6,7 +6,22 @@ I'm a big fan of SecureCRT and have been a paid user for decades, but some corpo
 
 ## Download
 
-Grab the latest **single-file** build from [Releases](https://github.com/mike503/litty/releases): `litty-*-win-x64.exe`. Run it directly - no install, no unzip. (~80 MB; first launch may extract natives under `%TEMP%\.net\` once.)
+Grab the latest build from [Releases](https://github.com/mike503/litty/releases):
+
+| Asset | What it is |
+|-------|------------|
+| `litty-*-win-x64-setup.exe` | **Installer** - Start Menu shortcut, Add/Remove Programs, silent flags for automation |
+| `litty-*-win-x64.exe` | **Standalone** - copy/run anywhere, no install |
+
+Both are self-contained (~80 MB). First launch may extract natives under `%TEMP%\.net\` once.
+
+Installer silent example:
+
+```text
+litty-0.5.2-win-x64-setup.exe /VERYSILENT /NORESTART /SUPPRESSMSGBOXES
+```
+
+Default install location is per-user: `%LocalAppData%\Programs\litty\` (no admin required).
 
 ## Features
 
@@ -26,10 +41,14 @@ Grab the latest **single-file** build from [Releases](https://github.com/mike503
 
 - **Run**: Windows x64 (self-contained; no .NET install)
 - **Build**: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (`winget install Microsoft.DotNet.SDK.10`)
+- **Installer build** (optional locally): [Inno Setup](https://jrsoftware.org/isinfo.php) (`winget install JRSoftware.InnoSetup`)
 
 ## Run
 
-Download `litty-*-win-x64.exe` from Releases and double-click it. Session data lives under `%LocalAppData%\litty\`.
+- **Installer**: run the setup exe, then launch litty from the Start Menu.
+- **Standalone**: download `litty-*-win-x64.exe` and double-click it.
+
+Session data lives under `%LocalAppData%\litty\` (kept if you uninstall the installed copy).
 
 ---
 
@@ -43,7 +62,7 @@ dotnet run --project Litty.App
 
 ### Tests
 
-Regression coverage targets **every listed feature** with pass and fail cases where practical (Connect tree/filter/editor validation, startup prefs, password + public-key auth, host-key trust, vault, keepalive, auto-reconnect countdown, ZMODEM, terminal defaults, clipboard gestures, status bar). Logic lives in `Litty.Core` so it can run headless; there is no full WPF UI automation harness yet. Releases refuse to publish unless this suite is green, and the HTML report is attached next to the exe.
+Regression coverage targets **every listed feature** with pass and fail cases where practical (Connect tree/filter/editor validation, startup prefs, password + public-key auth, host-key trust, vault, keepalive, auto-reconnect countdown, ZMODEM, terminal defaults, clipboard gestures, status bar). Logic lives in `Litty.Core` so it can run headless; there is no full WPF UI automation harness yet. Releases refuse to publish unless this suite is green, and the HTML report is attached next to the binaries.
 
 ```powershell
 .\scripts\Run-Tests.ps1
@@ -57,7 +76,12 @@ Opens a two-pane report under `TestResults\litty-*-test-report.html` (sidebar li
 .\publish.ps1
 ```
 
-Output: `publish\litty\litty.exe` (single file). Tagged releases (`v*`) run tests first, then attach `litty-<version>-win-x64.exe` and `litty-<version>-test-report.html`.
+Outputs:
+
+- `publish\litty\litty.exe` - standalone single-file
+- `publish\installer\litty-<version>-win-x64-setup.exe` - Inno Setup installer (requires ISCC on PATH / typical install location)
+
+Tagged releases (`v*`) run tests first, then attach the setup exe, standalone exe, and HTML test report.
 
 ### Data location
 
