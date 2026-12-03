@@ -23,6 +23,8 @@ litty-0.5.2-win-x64-setup.exe /VERYSILENT /NORESTART /SUPPRESSMSGBOXES
 
 Default install location is per-user: `%LocalAppData%\Programs\litty\` (no admin required).
 
+Winget: package id `mike503.litty` (first submit + auto-PR notes in [WINGET.md](WINGET.md)).
+
 ## Features
 
 - Main terminal window with SecureCRT-style **Connect** modal (tree, filter, New/Edit/Delete)

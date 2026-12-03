@@ -1,0 +1,77 @@
+name: Winget
+
+# After a GitHub Release is published, open/update a PR on microsoft/winget-pkgs.
+# Requires repo secret WINGET_PAT (classic PAT with public_repo) once the package
+# exists in the community repo. First submission is still manual (see WINGET.md).
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.5.2)"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  winget:
+    runs-on: windows-latest
+    steps:
+      - name: Check WINGET_PAT
+        shell: pwsh
+        run: |
+          if ([string]::IsNullOrWhiteSpace("${{ secrets.WINGET_PAT }}")) {
+            Write-Host "WINGET_PAT secret is not set."
+            Write-Host "Add a classic GitHub PAT (public_repo) as repo secret WINGET_PAT,"
+            Write-Host "then re-run this workflow. See WINGET.md."
+            exit 1
+          }
+
+      - name: Resolve version and installer URL
+        id: meta
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.WINGET_PAT }}
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $tag = "${{ github.event.inputs.tag }}"
+          } else {
+            $tag = "${{ github.event.release.tag_name }}"
+          }
+          if ([string]::IsNullOrWhiteSpace($tag)) { throw "No release tag" }
+          $version = $tag.TrimStart("v")
+
+          $release = gh api "repos/mike503/litty/releases/tags/$tag" | ConvertFrom-Json
+          $setup = $release.assets |
+            Where-Object { $_.name -match '^litty-.+-win-x64-setup\.exe$' } |
+            Select-Object -First 1
+          if (-not $setup) { throw "No litty-*-win-x64-setup.exe asset on $tag" }
+
+          "TAG=$tag" | Out-File $env:GITHUB_ENV -Append
+          "VERSION=$version" | Out-File $env:GITHUB_ENV -Append
+          "SETUP_URL=$($setup.browser_download_url)" | Out-File $env:GITHUB_ENV -Append
+          Write-Host "tag=$tag version=$version"
+          Write-Host "setup=$($setup.browser_download_url)"
+
+      - name: Download wingetcreate
+        shell: pwsh
+        run: |
+          $url = "https://github.com/microsoft/winget-create/releases/latest/download/wingetcreate.exe"
+          Invoke-WebRequest -Uri $url -OutFile wingetcreate.exe
+          .\wingetcreate.exe --version
+
+      - name: Submit update PR to winget-pkgs
+        shell: pwsh
+        env:
+          WINGET_PAT: ${{ secrets.WINGET_PAT }}
+        run: |
+          # |x64 override: Inno bootstrapper is often detected as x86
+          .\wingetcreate.exe update mike503.litty `
+            --version $env:VERSION `
+            --urls "$($env:SETUP_URL)|x64|user" `
+            --submit `
+            --token $env:WINGET_PAT `
+            --prtitle "New version: mike503.litty version $env:VERSION"
