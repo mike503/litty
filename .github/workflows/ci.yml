@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
 
 jobs:
   test:
@@ -23,3 +24,28 @@ jobs:
           name: litty-test-report
           path: TestResults/litty-*-test-report.html
           if-no-files-found: warn
+
+  # Snapshot builds on main (Actions artifacts only, not a GitHub Release).
+  dist:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup -y --no-progress
+      - name: Publish standalone + installer
+        shell: pwsh
+        run: ./publish.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: litty-${{ github.sha }}
+          path: |
+            publish/litty/litty.exe
+            publish/installer/litty-*-win-x64-setup.exe
+          if-no-files-found: error
+          retention-days: 14
