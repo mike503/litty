@@ -4,6 +4,7 @@ Package id: **mike503.litty**
 
 Manifests for the current release live under `winget/manifests/m/mike503/litty/<version>/`.
 Releases publish both an Inno Setup installer and a portable exe; the winget package prefers the installer and also offers the portable build.
+Community manifests use schema `1.28.0`. The locale file sets `PrivacyUrl` to https://github.com/mike503/litty/blob/main/PRIVACY.md.
 
 ## One-time setup (you)
 

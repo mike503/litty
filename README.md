@@ -50,7 +50,7 @@ Winget: package id `mike503.litty` (first submit + auto-PR notes in [WINGET.md](
 - **Installer**: run the setup exe, then launch litty from the Start Menu.
 - **Standalone**: download `litty-*-win-x64.exe` and double-click it.
 
-Session data lives under `%LocalAppData%\litty\` (kept if you uninstall the installed copy).
+Session data lives under `%LocalAppData%\litty\` (kept if you uninstall the installed copy). Privacy policy: [PRIVACY.md](PRIVACY.md).
 
 ---
 
